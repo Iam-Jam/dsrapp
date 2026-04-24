@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ChatGPT note: Global app styling lives here. Edit this if you want to change the overall visual feel. */
+body {
+  background:
+    radial-gradient(circle at top left, rgba(179, 199, 240, 0.75), transparent 24%),
+    linear-gradient(180deg, #eef3ff 0%, #dfe9ff 100%);
+  color: #02114b;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.panel-card {
+  @apply rounded-panel border bg-white/90 shadow-panel;
+  border-color: rgba(30, 76, 210, 0.16);
+}

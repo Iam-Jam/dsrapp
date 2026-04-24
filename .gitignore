@@ -1,0 +1,33 @@
+# ChatGPT note: This file belongs to Git hygiene.
+# It keeps local dependencies, generated files, logs, and environment files out of GitHub.
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local storage / temp artifacts
+tmp/
+temp/
