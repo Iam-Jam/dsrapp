@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
   getActiveDrafts,
@@ -11,31 +11,29 @@ import {
 import { createNewDraft } from "../../features/dsr/createDraft";
 
 /* ChatGPT note: This file belongs to the main sidebar navigation.
-   It controls:
-   - dashboard and new DSR links
-   - the hide/show sidebar behavior
-   - the live draft list
-   - soft delete of drafts
+   The selected draft is controlled by the URL draft query so the page and sidebar stay aligned.
 */
 
 export default function Navigation({ collapsed, onToggleCollapsed }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const isDsrPage = location.pathname === "/dsr/new";
   const [drafts, setDrafts] = useState([]);
-  const [currentDraftId, setCurrentDraftId] = useState("");
 
   useEffect(() => {
     function syncDrafts(nextDrafts = loadDrafts()) {
-      const activeDrafts = getActiveDrafts(nextDrafts);
-      const nextCurrentDraftId = loadCurrentDraftId();
-      setDrafts(activeDrafts);
-      setCurrentDraftId(nextCurrentDraftId || activeDrafts[0]?.id || "");
+      setDrafts(getActiveDrafts(nextDrafts));
     }
 
     syncDrafts();
     return subscribeDraftChanges(syncDrafts);
-  }, [location.pathname]);
+  }, []);
+
+  const urlDraftId = searchParams.get("draft") || "";
+  const currentDraftId = drafts.some((draft) => draft.id === urlDraftId)
+    ? urlDraftId
+    : loadCurrentDraftId() || drafts[0]?.id || "";
 
   const currentDraft = useMemo(
     () => drafts.find((draft) => draft.id === currentDraftId) || drafts[0],
@@ -47,14 +45,11 @@ export default function Navigation({ collapsed, onToggleCollapsed }) {
     const nextDrafts = [draft, ...loadDrafts()];
     saveDrafts(nextDrafts);
     saveCurrentDraftId(draft.id);
-    setDrafts(getActiveDrafts(nextDrafts));
-    setCurrentDraftId(draft.id);
     navigate(`/dsr/new?draft=${draft.id}`);
   }
 
   function handleSelectDraft(draftId) {
     saveCurrentDraftId(draftId);
-    setCurrentDraftId(draftId);
     navigate(`/dsr/new?draft=${draftId}`);
   }
 
@@ -79,8 +74,6 @@ export default function Navigation({ collapsed, onToggleCollapsed }) {
     const nextId = nextVisibleDrafts[0]?.id || "";
     saveDrafts(nextDrafts);
     saveCurrentDraftId(nextId);
-    setDrafts(nextVisibleDrafts);
-    setCurrentDraftId(nextId);
     if (nextId) {
       navigate(`/dsr/new?draft=${nextId}`);
     }

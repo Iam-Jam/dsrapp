@@ -6,16 +6,18 @@ import TankSoundingTable from "../components/dsr/real/TankSoundingTable";
 import TransactionSection from "../components/dsr/real/TransactionSection";
 import CashSections from "../components/dsr/real/CashSections";
 import { createNewDraft, createPumpReadings, createTransactionRows } from "../features/dsr/createDraft";
-import { getActiveDrafts, loadCurrentDraftId, loadDrafts, saveCurrentDraftId, saveDrafts } from "../features/dsr/storage";
+import {
+  getActiveDrafts,
+  loadCurrentDraftId,
+  loadDrafts,
+  saveCurrentDraftId,
+  saveDrafts,
+  subscribeDraftChanges,
+} from "../features/dsr/storage";
 import { STATION_TEMPLATES } from "../features/dsr/stationConfig";
 
 /* ChatGPT note: This page belongs to the real DSR entry app.
-   It controls:
-   - current draft selection
-   - autosave to local storage
-   - station-aware form data
-   - keyboard navigation between row fields
-   - all DSR section state updates
+   The URL draft query is the single source of truth for which draft is open.
 */
 
 export default function DsrEntryPage() {
@@ -24,30 +26,41 @@ export default function DsrEntryPage() {
   if (!initialDraftsRef.current) {
     initialDraftsRef.current = loadDrafts();
   }
+
   const [drafts, setDrafts] = useState(() => initialDraftsRef.current);
-  const [currentDraftId, setCurrentDraftId] = useState(() => {
-    const activeDrafts = getActiveDrafts(initialDraftsRef.current);
-    return searchParams.get("draft") || loadCurrentDraftId() || activeDrafts[0]?.id || "";
-  });
   const [lastSavedAt, setLastSavedAt] = useState("");
   const saveTimerRef = useRef(null);
 
   const activeDrafts = useMemo(() => getActiveDrafts(drafts), [drafts]);
+  const urlDraftId = searchParams.get("draft") || "";
+  const fallbackDraftId = loadCurrentDraftId() || activeDrafts[0]?.id || "";
+  const currentDraftId = activeDrafts.some((draft) => draft.id === urlDraftId) ? urlDraftId : fallbackDraftId;
   const currentDraft = useMemo(
-    () => activeDrafts.find((draft) => draft.id === currentDraftId) || activeDrafts[0] || null,
+    () => activeDrafts.find((draft) => draft.id === currentDraftId) || null,
     [activeDrafts, currentDraftId],
   );
 
   useEffect(() => {
-    if (!currentDraft && activeDrafts.length === 0) {
+    if (activeDrafts.length === 0) {
       const replacementDraft = createNewDraft();
       const nextDrafts = [replacementDraft, ...drafts];
       setDrafts(nextDrafts);
-      setCurrentDraftId(replacementDraft.id);
+      saveDrafts(nextDrafts);
       saveCurrentDraftId(replacementDraft.id);
-      setSearchParams({ draft: replacementDraft.id });
+      setSearchParams({ draft: replacementDraft.id }, { replace: true });
+      return;
     }
-  }, [activeDrafts.length, currentDraft, drafts, setSearchParams]);
+
+    if (urlDraftId !== currentDraftId && currentDraftId) {
+      setSearchParams({ draft: currentDraftId }, { replace: true });
+    }
+
+    if (currentDraftId && loadCurrentDraftId() !== currentDraftId) {
+      saveCurrentDraftId(currentDraftId);
+    }
+  }, [activeDrafts.length, currentDraftId, drafts, setSearchParams, urlDraftId]);
+
+  useEffect(() => subscribeDraftChanges(setDrafts), []);
 
   useEffect(() => {
     clearTimeout(saveTimerRef.current);
@@ -58,22 +71,9 @@ export default function DsrEntryPage() {
     return () => clearTimeout(saveTimerRef.current);
   }, [drafts]);
 
-  useEffect(() => {
-    const draftIdFromUrl = searchParams.get("draft");
-    if (draftIdFromUrl && draftIdFromUrl !== currentDraftId) {
-      setCurrentDraftId(draftIdFromUrl);
-      saveCurrentDraftId(draftIdFromUrl);
-    }
-  }, [searchParams, currentDraftId]);
-
-  useEffect(() => {
-    if (!currentDraft) return;
-    if (searchParams.get("draft") !== currentDraft.id) {
-      setSearchParams({ draft: currentDraft.id });
-    }
-  }, [currentDraft, searchParams, setSearchParams]);
-
   function updateCurrentDraft(mutator) {
+    if (!currentDraftId) return;
+
     setDrafts((currentDrafts) =>
       currentDrafts.map((draft) => {
         if (draft.id !== currentDraftId) return draft;
